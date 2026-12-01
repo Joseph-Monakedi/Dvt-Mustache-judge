@@ -59,6 +59,27 @@ public class MustacheController : ControllerBase
         _retryService = retryService;
     }
 
+    private const string SubmissionsLockedMessage =
+        "Movember 2026 has ended and the official leaderboard winners have been locked in! New entries are now closed.";
+
+    private bool AreSubmissionsLocked()
+    {
+        var envVal = Environment.GetEnvironmentVariable("SUBMISSIONS_LOCKED");
+        if (!string.IsNullOrWhiteSpace(envVal) && bool.TryParse(envVal, out var envLocked))
+        {
+            return envLocked;
+        }
+
+        var cfgVal = _configuration["Competition:SubmissionsLocked"];
+        if (!string.IsNullOrWhiteSpace(cfgVal) && bool.TryParse(cfgVal, out var cfgLocked))
+        {
+            return cfgLocked;
+        }
+
+        // Movember has ended and winners are locked in by default
+        return true;
+    }
+
     /// <summary>
     /// Judge a contestant's mustache photo and persist the verdict.
     /// </summary>
@@ -66,9 +87,19 @@ public class MustacheController : ControllerBase
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(JudgeResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> Judge([FromForm] JudgeRequestDto request, CancellationToken cancellationToken = default)
     {
+        if (AreSubmissionsLocked())
+        {
+            _logger.LogInformation("Blocked new mustache submission because Movember leaderboards are locked.");
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                error = SubmissionsLockedMessage,
+                submissionsLocked = true
+            });
+        }
         if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length < 2)
         {
             return BadRequest(new { error = "Contestant name is required and must be at least 2 characters." });
@@ -502,7 +533,8 @@ public class MustacheController : ControllerBase
             database = dbConnected ? "Connected" : "Disconnected",
             timestamp = DateTime.UtcNow,
             version = "2.3.0",
-            service = "DVT Mustache Judge API"
+            service = "DVT Mustache Judge API",
+            submissionsLocked = AreSubmissionsLocked()
         });
     }
 
@@ -511,8 +543,18 @@ public class MustacheController : ControllerBase
     /// </summary>
     [HttpPost("clean-shave")]
     [Consumes("multipart/form-data")]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> UploadCleanShave([FromForm] IFormFile image, CancellationToken cancellationToken = default)
     {
+        if (AreSubmissionsLocked())
+        {
+            _logger.LogInformation("Blocked clean shave baseline upload because Movember leaderboards are locked.");
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                error = SubmissionsLockedMessage,
+                submissionsLocked = true
+            });
+        }
         var authHeader = Request.Headers.Authorization.ToString();
         string? token = null;
         if (authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
@@ -768,6 +810,7 @@ public class MustacheController : ControllerBase
             WoodenSpoonEntriesCount = 0,
             TotalFundsRaisedZar = totalFundsRaisedZar,
             Division = isCreative ? "creative" : "mustache",
+            SubmissionsLocked = AreSubmissionsLocked(),
             Entries = entries
         });
     }
@@ -877,6 +920,7 @@ public class MustacheController : ControllerBase
             TotalSubmissions = userEntries.Count,
             BestScore = bestEntry?.OverallScore ?? 0,
             LeaderboardRank = rank,
+            SubmissionsLocked = AreSubmissionsLocked(),
             Entries = entryDtos
         });
     }

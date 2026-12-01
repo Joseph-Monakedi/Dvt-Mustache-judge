@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { FaTrophy, FaCrown, FaMagnifyingGlass, FaXmark, FaArrowRight, FaHandHoldingHeart } from 'react-icons/fa6';
+import { FaTrophy, FaCrown, FaMagnifyingGlass, FaXmark, FaArrowRight, FaHandHoldingHeart, FaLock } from 'react-icons/fa6';
 import { HiSparkles } from 'react-icons/hi2';
 import { GiMustache } from 'react-icons/gi';
 import { apiUrl } from '../utils/api';
@@ -113,7 +113,7 @@ function TableSkeleton() {
   );
 }
 
-export default function Leaderboard({ onSelectEntry, onGoToBooth }) {
+export default function Leaderboard({ onSelectEntry, onGoToBooth, submissionsLocked = true }) {
   const { logoSrc } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [entries, setEntries] = useState([]);
@@ -121,6 +121,7 @@ export default function Leaderboard({ onSelectEntry, onGoToBooth }) {
   const [mustacheCount, setMustacheCount] = useState(null);
   const [creativeCount, setCreativeCount] = useState(null);
   const [totalFundsRaised, setTotalFundsRaised] = useState(null);
+  const [isLocked, setIsLocked] = useState(submissionsLocked);
   const [division, setDivision] = useState(() => {
     const d = searchParams.get('division');
     return (d && (d.toLowerCase().includes('creative') || d.toLowerCase().includes('hair'))) ? 'creative' : 'mustache';
@@ -166,6 +167,9 @@ export default function Leaderboard({ onSelectEntry, onGoToBooth }) {
       setMustacheCount(data.mustacheEntriesCount ?? data.championshipEntriesCount ?? 0);
       setCreativeCount(data.creativeMustacheEntriesCount ?? data.crazyHairEntriesCount ?? 0);
       setTotalFundsRaised(Number(data.totalFundsRaisedZar ?? 0));
+      if (typeof data.submissionsLocked === 'boolean') {
+        setIsLocked(data.submissionsLocked);
+      }
       setLastUpdated(new Date());
       setError(null);
     } catch (err) {
@@ -222,6 +226,35 @@ export default function Leaderboard({ onSelectEntry, onGoToBooth }) {
     <div className="leaderboard-container fade-in">
       {/* Top Ambient Loading Bar during Background Refresh */}
       {loading && entries.length > 0 && <div className="global-loading-bar" />}
+
+      {/* Movember Ended — Winners Locked In Banner */}
+      {isLocked && (
+        <div className="dvt-summary-box mb-5 p-4 sm:px-6 sm:py-5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-[#0e1525] to-[#007FBA]/20 border border-amber-400/50 shadow-[0_0_30px_rgba(234,179,8,0.14)] backdrop-blur-md">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-3.5">
+              <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center shrink-0 shadow-inner">
+                <FaTrophy className="text-amber-400 text-2xl drop-shadow-[0_0_8px_rgba(251,191,36,0.45)]" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">
+                    <FaLock className="text-[10px]" /> Official Final Standings
+                  </span>
+                  <span className="text-[11px] font-bold uppercase tracking-widest text-cyan-300">
+                    Movember 2026 Complete
+                  </span>
+                </div>
+                <h2 className="text-base sm:text-lg font-bold text-white mt-1">
+                  November Is Over — Winners Are Officially Locked In!
+                </h2>
+                <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">
+                  New entries to both the <strong>Movember Mustache Challenge</strong> and <strong>Creative Mustache Challenge</strong> leaderboards are now closed. Congratulations to our 2026 champions and thank you to everyone who supported Prostate Cancer Awareness &amp; Research!
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Total Funds Raised Hero Banner at the Top of the Home Page */}
       <div className="dvt-summary-box mb-5 p-4 sm:px-6 sm:py-5 rounded-2xl bg-gradient-to-r from-emerald-950/60 via-[#0b1726] to-cyan-950/60 border border-emerald-500/40 shadow-[0_0_30px_rgba(16,185,129,0.12)] backdrop-blur-md">
@@ -329,12 +362,18 @@ export default function Leaderboard({ onSelectEntry, onGoToBooth }) {
         </div>
 
         <div className="live-status-pill">
-          <span className="live-dot"></span>
+          {isLocked ? (
+            <FaLock className="text-amber-400 text-xs shrink-0" />
+          ) : (
+            <span className="live-dot"></span>
+          )}
           <span className="live-text">
             {loading && entries.length === 0 ? (
               <span className="bg-refreshing-pill"><span className="bg-refreshing-dot"></span> Loading Standings...</span>
             ) : loading && entries.length > 0 ? (
               <span className="bg-refreshing-pill"><span className="bg-refreshing-dot"></span> Syncing Standings...</span>
+            ) : isLocked ? (
+              `FINAL STANDINGS • WINNERS LOCKED IN • ${totalEntries ?? 0} in Challenge`
             ) : (
               `LIVE • ${totalEntries ?? 0} in Challenge • Refreshed ${lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
             )}
@@ -550,13 +589,17 @@ export default function Leaderboard({ onSelectEntry, onGoToBooth }) {
             {isCreative ? <HiSparkles className="empty-icon text-purple-400" /> : <GiMustache className="empty-icon text-cyan-400" />}
             <h3>No entries in this challenge yet</h3>
             <p>
-              {isCreative 
-                ? 'Be the first to craft and showcase your creative mustache!'
-                : 'No mustache contestant records match this filter yet.'}
+              {isLocked
+                ? 'Movember 2026 has ended and no entries match this filter.'
+                : isCreative 
+                  ? 'Be the first to craft and showcase your creative mustache!'
+                  : 'No mustache contestant records match this filter yet.'}
             </p>
-            <button className="action-btn" onClick={() => onGoToBooth && onGoToBooth(isCreative ? 'creative' : 'mustache')}>
-              {isCreative ? 'Enter Creative Mustache Challenge' : 'Judge Your Mustache Now'}
-            </button>
+            {!isLocked && (
+              <button className="action-btn" onClick={() => onGoToBooth && onGoToBooth(isCreative ? 'creative' : 'mustache')}>
+                {isCreative ? 'Enter Creative Mustache Challenge' : 'Judge Your Mustache Now'}
+              </button>
+            )}
           </div>
         ) : (
           <>

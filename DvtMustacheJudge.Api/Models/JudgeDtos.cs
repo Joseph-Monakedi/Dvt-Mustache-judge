@@ -145,6 +145,7 @@ public class UserEntriesResponseDto
     public int TotalSubmissions { get; set; }
     public int BestScore { get; set; }
     public int? LeaderboardRank { get; set; }
+    public bool SubmissionsLocked { get; set; } = true;
     public List<UserEntryDto> Entries { get; set; } = new();
 }
 
@@ -190,6 +191,7 @@ public class LeaderboardResponseDto
     public int WoodenSpoonEntriesCount { get; set; }
     public decimal TotalFundsRaisedZar { get; set; }
     public string Division { get; set; } = "mustache";
+    public bool SubmissionsLocked { get; set; } = true;
     public List<LeaderboardEntryDto> Entries { get; set; } = new();
 }
 

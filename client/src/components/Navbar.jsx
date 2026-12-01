@@ -17,7 +17,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useIsMobile } from '../utils/useIsMobile';
 
-export default function Navbar({ totalEntries = null }) {
+export default function Navbar({ totalEntries = null, submissionsLocked = true }) {
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const {
@@ -78,14 +78,16 @@ export default function Navbar({ totalEntries = null }) {
 
             {isAuthenticated && (
               <>
-                <NavLink 
-                  to="/booth"
-                  className={({ isActive }) => `nav-btn ${isActive ? 'active' : ''}`}
-                  aria-label="Enter Contest"
-                >
-                  <FaCamera className="nav-icon" />
-                  <span className="nav-label">Enter Contest</span>
-                </NavLink>
+                {!submissionsLocked && (
+                  <NavLink 
+                    to="/booth"
+                    className={({ isActive }) => `nav-btn ${isActive ? 'active' : ''}`}
+                    aria-label="Enter Contest"
+                  >
+                    <FaCamera className="nav-icon" />
+                    <span className="nav-label">Enter Contest</span>
+                  </NavLink>
+                )}
 
                 <NavLink 
                   to="/dashboard"
@@ -258,16 +260,18 @@ export default function Navbar({ totalEntries = null }) {
 
         {isAuthenticated ? (
           <>
-            <NavLink
-              to="/booth"
-              className={({ isActive }) => `mobile-nav-item ${isActive ? 'active' : ''}`}
-              aria-label="Enter Contest"
-            >
-              <div className="mobile-nav-icon-wrap">
-                <FaCamera className="mobile-nav-icon" />
-              </div>
-              <span className="mobile-nav-text">Enter Contest</span>
-            </NavLink>
+            {!submissionsLocked && (
+              <NavLink
+                to="/booth"
+                className={({ isActive }) => `mobile-nav-item ${isActive ? 'active' : ''}`}
+                aria-label="Enter Contest"
+              >
+                <div className="mobile-nav-icon-wrap">
+                  <FaCamera className="mobile-nav-icon" />
+                </div>
+                <span className="mobile-nav-text">Enter Contest</span>
+              </NavLink>
+            )}
 
             <NavLink
               to="/dashboard"

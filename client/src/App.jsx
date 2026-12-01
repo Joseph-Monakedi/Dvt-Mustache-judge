@@ -33,6 +33,7 @@ export default function App() {
   const [activeVerdict, setActiveVerdict] = useState(null);
   const [selectedLeaderboardEntry, setSelectedLeaderboardEntry] = useState(null);
   const [totalEntries, setTotalEntries] = useState(null);
+  const [submissionsLocked, setSubmissionsLocked] = useState(true);
   const [toast, setToast] = useState(null);
   const [showBackTop, setShowBackTop] = useState(false);
   const toastTimerRef = useRef(null);
@@ -46,13 +47,16 @@ export default function App() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Fetch initial entry count
+  // Fetch initial entry count & competition lock status
   useEffect(() => {
     fetch(apiUrl('/api/mustache/leaderboard?limit=1'))
       .then(res => res.json())
       .then(data => {
         if (data.totalEntries !== undefined) {
           setTotalEntries(data.totalEntries);
+        }
+        if (typeof data.submissionsLocked === 'boolean') {
+          setSubmissionsLocked(data.submissionsLocked);
         }
       })
       .catch(err => console.warn('Count fetch error:', err));
@@ -126,6 +130,11 @@ export default function App() {
 
   // Handle Judge Submission
   const handleJudgeSubmit = async ({ name, imageBlob, cleanShaveBlob, competitionType = 'Mustache' }) => {
+    if (submissionsLocked) {
+      showToast('Movember 2026 has ended and the official winners are locked in! New leaderboard entries are closed.', 'warning');
+      return;
+    }
+
     setIsSubmitting(true);
     setJudgingModalOpen(true);
 
@@ -189,6 +198,7 @@ export default function App() {
   if (location.pathname === '/kiosk' && !isMobile) {
     return (
       <KioskMode 
+        submissionsLocked={submissionsLocked}
         onExit={() => navigate('/leaderboard')} 
       />
     );
@@ -222,7 +232,7 @@ export default function App() {
       )}
 
       {/* Main Navigation */}
-      <Navbar totalEntries={totalEntries} />
+      <Navbar totalEntries={totalEntries} submissionsLocked={submissionsLocked} />
 
       {/* Main Routed Content Area */}
       <main className="main-content">
@@ -233,6 +243,7 @@ export default function App() {
             path="/leaderboard" 
             element={
               <Leaderboard 
+                submissionsLocked={submissionsLocked}
                 onSelectEntry={entry => setSelectedLeaderboardEntry(entry)}
                 onGoToBooth={(track) => {
                   setActiveVerdict(null);
@@ -258,6 +269,7 @@ export default function App() {
                 />
               ) : (
                 <WebcamBooth 
+                  submissionsLocked={submissionsLocked}
                   onJudgeSubmit={handleJudgeSubmit}
                   isSubmitting={isSubmitting}
                 />
@@ -269,6 +281,7 @@ export default function App() {
             path="/dashboard" 
             element={
               <UserDashboard
+                submissionsLocked={submissionsLocked}
                 onGoToBooth={() => {
                   setActiveVerdict(null);
                   navigate('/booth');
@@ -325,7 +338,7 @@ export default function App() {
 
           <Route 
             path="/style-guide" 
-            element={<StyleGuide />} 
+            element={<StyleGuide submissionsLocked={submissionsLocked} />} 
           />
 
           <Route path="*" element={<Navigate to="/leaderboard" replace />} />

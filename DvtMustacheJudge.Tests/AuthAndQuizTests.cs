@@ -13,6 +13,7 @@ using Xunit;
 
 namespace DvtMustacheJudge.Tests;
 
+[Collection("LeaderboardApi")]
 public class AuthAndQuizTests : IClassFixture<TestWebApplicationFactory>
 {
     private readonly TestWebApplicationFactory _factory;
@@ -151,6 +152,7 @@ public class AuthAndQuizTests : IClassFixture<TestWebApplicationFactory>
 
             db.MustacheEntries.AddRange(entry1, entry2);
             await db.SaveChangesAsync();
+            MustacheController.InvalidateLeaderboardCache();
         }
 
         // Leaderboard check: anyone can participate on the leaderboard!
