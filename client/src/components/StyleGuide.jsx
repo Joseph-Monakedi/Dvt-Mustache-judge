@@ -147,7 +147,7 @@ export const MUSTACHE_STYLES_DATA = [
   }
 ];
 
-export default function StyleGuide() {
+export default function StyleGuide({ submissionsLocked = true }) {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('styles'); // 'styles' | 'rules' | 'grooming'
   const [selectedStyle, setSelectedStyle] = useState(null);
@@ -206,19 +206,21 @@ export default function StyleGuide() {
         </div>
 
         <div className="poster-quick-actions">
+          {!submissionsLocked && (
+            <button 
+              type="button" 
+              className="btn btn-primary btn-gold-glow"
+              onClick={() => navigate('/booth')}
+            >
+              <FaCamera className="btn-icon" /> Enter Mustache Challenge
+            </button>
+          )}
           <button 
             type="button" 
-            className="btn btn-primary btn-gold-glow"
-            onClick={() => navigate('/booth')}
-          >
-            <FaCamera className="btn-icon" /> Enter Mustache Challenge
-          </button>
-          <button 
-            type="button" 
-            className="btn btn-secondary"
+            className={`btn ${submissionsLocked ? 'btn-primary btn-gold-glow' : 'btn-secondary'}`}
             onClick={() => navigate('/leaderboard')}
           >
-            <FaTrophy className="btn-icon" /> View Leaderboard
+            <FaTrophy className="btn-icon" /> {submissionsLocked ? 'View Final Winners' : 'View Leaderboard'}
           </button>
           <button 
             type="button" 
@@ -345,17 +347,19 @@ export default function StyleGuide() {
                     >
                       <FaTrophy /> See Leaders
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-primary"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate('/booth');
-                      }}
-                      title={`Enter contest with ${style.name}`}
-                    >
-                      <FaCamera /> Enter with Style
-                    </button>
+                    {!submissionsLocked && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate('/booth');
+                        }}
+                        title={`Enter contest with ${style.name}`}
+                      >
+                        <FaCamera /> Enter with Style
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -430,14 +434,16 @@ export default function StyleGuide() {
                   </div>
 
                   <div className="inspector-cta-row">
+                    {!submissionsLocked && (
+                      <button 
+                        className="btn btn-primary w-full"
+                        onClick={() => navigate('/booth')}
+                      >
+                        <FaCamera className="btn-icon" /> Submit My {selectedStyle.name} Photo
+                      </button>
+                    )}
                     <button 
-                      className="btn btn-primary w-full"
-                      onClick={() => navigate('/booth')}
-                    >
-                      <FaCamera className="btn-icon" /> Submit My {selectedStyle.name} Photo
-                    </button>
-                    <button 
-                      className="btn btn-secondary w-full"
+                      className={`btn ${submissionsLocked ? 'btn-primary' : 'btn-secondary'} w-full`}
                       onClick={() => navigate(`/leaderboard?category=${encodeURIComponent(selectedStyle.name)}`)}
                     >
                       <FaTrophy className="btn-icon" /> View {selectedStyle.name} Leaderboard
@@ -590,21 +596,27 @@ export default function StyleGuide() {
       <section className="guide-bottom-cta">
         <div className="cta-container">
           <div className="cta-text">
-            <h3>Ready to Put Your Stash to the Test?</h3>
-            <p>Step up to the virtual judge, earn your official archetype verdict, and back a worthy brother in Mzansi.</p>
+            <h3>{submissionsLocked ? 'Movember 2026 Winners Are Locked In!' : 'Ready to Put Your Stash to the Test?'}</h3>
+            <p>
+              {submissionsLocked
+                ? 'New entries are now closed. Explore the final standings and celebrate this year’s Movember legends!'
+                : 'Step up to the virtual judge, earn your official archetype verdict, and back a worthy brother in Mzansi.'}
+            </p>
           </div>
           <div className="cta-buttons">
+            {!submissionsLocked && (
+              <button 
+                className="btn btn-primary btn-lg"
+                onClick={() => navigate('/booth')}
+              >
+                <FaCamera className="btn-icon" /> Step into the Webcam Booth
+              </button>
+            )}
             <button 
-              className="btn btn-primary btn-lg"
-              onClick={() => navigate('/booth')}
-            >
-              <FaCamera className="btn-icon" /> Step into the Webcam Booth
-            </button>
-            <button 
-              className="btn btn-secondary btn-lg"
+              className={`btn ${submissionsLocked ? 'btn-primary' : 'btn-secondary'} btn-lg`}
               onClick={() => navigate('/leaderboard')}
             >
-              <FaTrophy className="btn-icon" /> Check Current Podium
+              <FaTrophy className="btn-icon" /> {submissionsLocked ? 'View Final Podium' : 'Check Current Podium'}
             </button>
           </div>
         </div>

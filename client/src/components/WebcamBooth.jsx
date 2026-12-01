@@ -13,14 +13,15 @@ import {
   FaClock,
   FaUserCheck,
   FaBolt,
-  FaHeart
+  FaHeart,
+  FaTrophy
 } from 'react-icons/fa6';
 import { MdOutlineWarningAmber } from 'react-icons/md';
 import { useAuth } from '../context/AuthContext';
 import { apiUrl } from '../utils/api';
 import { initiatePayFastCheckout } from '../utils/payfast';
 
-export default function WebcamBooth({ onJudgeSubmit, isSubmitting }) {
+export default function WebcamBooth({ onJudgeSubmit, isSubmitting, submissionsLocked = true }) {
   const navigate = useNavigate();
   const { user, token, refreshUser, openAuthModal, isLoading: authLoading } = useAuth();
   const [searchParams] = useSearchParams();
@@ -167,12 +168,12 @@ export default function WebcamBooth({ onJudgeSubmit, isSubmitting }) {
 
   const isAuth = Boolean(user);
 
-  // Initialize or re-bind camera when user is authenticated, preview is cleared (retake / baseline saved), or orientation toggles
+  // Initialize or re-bind camera when submissions are open, user is authenticated, preview is cleared, or orientation toggles
   useEffect(() => {
-    if (isAuth && !previewUrl) {
+    if (!submissionsLocked && isAuth && !previewUrl) {
       startCamera();
     }
-  }, [isAuth, previewUrl, facingMode, startCamera]);
+  }, [submissionsLocked, isAuth, previewUrl, facingMode, startCamera]);
 
   // Clean up hardware media stream tracks ONLY when component unmounts
   useEffect(() => {
@@ -308,6 +309,57 @@ export default function WebcamBooth({ onJudgeSubmit, isSubmitting }) {
       competitionType
     });
   };
+
+  // 0. GATE: Competition Ended — Winners Locked In
+  if (submissionsLocked) {
+    return (
+      <div className="booth-container fade-in">
+        <div className="booth-header">
+          <h1 className="booth-title">
+            Movember 2026 Has Ended <GiMustache className="title-stache-icon" />
+          </h1>
+          <p className="booth-subtitle">
+            The winners have been locked in and all new entries to the leaderboards are now closed.
+          </p>
+        </div>
+
+        <div className="quiz-paywall-container fade-in">
+          <div className="quiz-paywall-card">
+            <div className="paywall-icon-wrap" style={{ background: 'rgba(234, 179, 8, 0.14)', borderColor: 'rgba(234, 179, 8, 0.4)' }}>
+              <FaTrophy className="paywall-lock-icon" style={{ color: '#eab308' }} />
+            </div>
+            <span className="paywall-pill" style={{ background: 'rgba(234, 179, 8, 0.16)', color: '#fbbf24', borderColor: 'rgba(234, 179, 8, 0.4)' }}>
+              <FaLock style={{ display: 'inline', marginRight: '6px' }} /> Winners Locked In
+            </span>
+            <h2>Submissions Are Officially Closed</h2>
+            <p>
+              Thank you to every DVT legend who grew, crafted, and donated for Prostate Cancer Awareness &amp; Research this November!
+              Both the <strong>Movember Mustache Challenge</strong> and <strong>Creative Mustache Challenge</strong> leaderboards are now finalized.
+            </p>
+
+            <div className="paywall-actions" style={{ marginTop: '24px', display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'center' }}>
+              <button
+                type="button"
+                className="paywall-btn primary"
+                onClick={() => navigate('/leaderboard')}
+              >
+                <FaTrophy className="btn-icon" /> View Final Leaderboards
+              </button>
+              {user && (
+                <button
+                  type="button"
+                  className="paywall-btn secondary"
+                  onClick={() => navigate('/dashboard')}
+                >
+                  View My Vault
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // 1. GATE: Authentication checking / Unauthenticated user
   if (authLoading && !user) {

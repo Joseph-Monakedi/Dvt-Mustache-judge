@@ -15,7 +15,8 @@ import {
   FaRightFromBracket,
   FaHandHoldingHeart,
   FaUserGear,
-  FaTrashCan
+  FaTrashCan,
+  FaLock
 } from 'react-icons/fa6';
 import { HiSparkles } from 'react-icons/hi2';
 import { GiMustache } from 'react-icons/gi';
@@ -31,7 +32,7 @@ import CharityPaymentModal from './dashboard/CharityPaymentModal';
 import DeleteEntryModal from './dashboard/DeleteEntryModal';
 import AccountManagementModal from './dashboard/AccountManagementModal';
 
-export default function UserDashboard({ onGoToBooth, onGoToLeaderboard, onGoToQuiz, onSelectEntry }) {
+export default function UserDashboard({ onGoToBooth, onGoToLeaderboard, onGoToQuiz, onSelectEntry, submissionsLocked = true }) {
   const navigate = useNavigate();
   const { user, token, refreshUser, openAuthModal, logout, isLoading: authLoading } = useAuth();
 
@@ -229,9 +230,36 @@ export default function UserDashboard({ onGoToBooth, onGoToLeaderboard, onGoToQu
   const isEligible = user.isPrizeEligible || user.leaderboardPaid || (user.amountPaid >= 100);
   const hasBaseline = Boolean(user.cleanShaveImageUrl || dashboardData?.cleanShaveImageUrl);
   const baselineDate = user.cleanShaveUploadedAt || dashboardData?.cleanShaveUploadedAt;
+  const isLocked = typeof dashboardData?.submissionsLocked === 'boolean' ? dashboardData.submissionsLocked : submissionsLocked;
 
   return (
     <div className="user-dashboard-container fade-in max-w-7xl mx-auto px-4 py-8 space-y-8">
+      {/* Competition Closed Notice Banner */}
+      {isLocked && (
+        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-[#0e1525] to-[#007FBA]/15 border border-amber-400/45 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-400 text-xl shrink-0">
+              <FaLock />
+            </div>
+            <div>
+              <h3 className="font-bold text-white text-sm sm:text-base">
+                Movember 2026 Complete — Winners Locked In
+              </h3>
+              <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">
+                New entries to the leaderboards are now closed. You can still browse your submission vault and inspect the official final standings!
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            icon={FaTrophy}
+            onClick={() => onGoToLeaderboard ? onGoToLeaderboard(isCreative ? 'creative' : 'mustache') : navigate('/leaderboard')}
+          >
+            View Final Standings
+          </Button>
+        </div>
+      )}
       {/* Donation Notification Banner */}
       {paymentBanner && (
         <div className={`p-4 rounded-xl border flex items-center justify-between gap-4 fade-in ${
@@ -421,21 +449,25 @@ export default function UserDashboard({ onGoToBooth, onGoToLeaderboard, onGoToQu
               </span>
             </h3>
             <p className="text-xs text-slate-400 max-w-xl">
-              You enter the Webcam Booth under your registered track. You can switch your track below anytime.
+              {isLocked
+                ? 'Competition entries are closed and tracks are locked for the final Movember 2026 standings.'
+                : 'You enter the Webcam Booth under your registered track. You can switch your track below anytime.'}
             </p>
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
             <button
               type="button"
-              disabled={isSwitchingTrack || !isCreative}
+              disabled={isLocked || isSwitchingTrack || !isCreative}
               onClick={() => handleSwitchTrack('Mustache')}
               className={`px-4 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center gap-2 ${
                 !isCreative
                   ? 'bg-gradient-to-r from-[#007FBA] to-[#00b4d8] text-white shadow-md shadow-cyan-950/40 cursor-default'
-                  : 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-white/10 cursor-pointer'
+                  : isLocked
+                    ? 'bg-slate-800/50 text-slate-500 border border-white/5 cursor-not-allowed'
+                    : 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-white/10 cursor-pointer'
               }`}
-              title={!isCreative ? 'You are currently in the Mustache Track' : 'Switch to Movember Mustache Track'}
+              title={isLocked ? 'Submissions are closed and tracks are locked' : (!isCreative ? 'You are currently in the Mustache Track' : 'Switch to Movember Mustache Track')}
             >
               <GiMustache className="text-base" />
               <span>Movember Mustache</span>
@@ -444,14 +476,16 @@ export default function UserDashboard({ onGoToBooth, onGoToLeaderboard, onGoToQu
 
             <button
               type="button"
-              disabled={isSwitchingTrack || isCreative}
+              disabled={isLocked || isSwitchingTrack || isCreative}
               onClick={() => handleSwitchTrack('CreativeMustache')}
               className={`px-4 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center gap-2 ${
                 isCreative
                   ? 'bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-md shadow-purple-950/40 cursor-default'
-                  : 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-white/10 cursor-pointer'
+                  : isLocked
+                    ? 'bg-slate-800/50 text-slate-500 border border-white/5 cursor-not-allowed'
+                    : 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-white/10 cursor-pointer'
               }`}
-              title={isCreative ? 'You are currently in the Creative Track' : 'Switch to Creative Challenge Track'}
+              title={isLocked ? 'Submissions are closed and tracks are locked' : (isCreative ? 'You are currently in the Creative Track' : 'Switch to Creative Challenge Track')}
             >
               <span className="text-sm">🎨</span>
               <span>Creative Challenge</span>
@@ -522,17 +556,19 @@ export default function UserDashboard({ onGoToBooth, onGoToLeaderboard, onGoToQu
             </div>
           </div>
 
-          <div className="cleanshave-banner-right shrink-0">
-            <Button 
-              variant={hasBaseline ? 'secondary' : 'primary'}
-              size="md"
-              icon={hasBaseline ? FaUpload : FaCamera}
-              onClick={() => setShowCleanShaveModal(true)}
-              className={!hasBaseline ? 'shadow-cyan-500/30' : ''}
-            >
-              {hasBaseline ? 'Replace Baseline Photo' : 'Snap Clean Shave'}
-            </Button>
-          </div>
+          {!isLocked && (
+            <div className="cleanshave-banner-right shrink-0">
+              <Button 
+                variant={hasBaseline ? 'secondary' : 'primary'}
+                size="md"
+                icon={hasBaseline ? FaUpload : FaCamera}
+                onClick={() => setShowCleanShaveModal(true)}
+                className={!hasBaseline ? 'shadow-cyan-500/30' : ''}
+              >
+                {hasBaseline ? 'Replace Baseline Photo' : 'Snap Clean Shave'}
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="p-6 rounded-2xl bg-gradient-to-r from-purple-950/30 via-[#0d1522] to-pink-950/30 border border-purple-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
@@ -543,16 +579,22 @@ export default function UserDashboard({ onGoToBooth, onGoToLeaderboard, onGoToQu
             <div>
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <span>Creative Mustache Track</span>
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 font-semibold">Active</span>
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 font-semibold">
+                  {isLocked ? 'Finalized' : 'Active'}
+                </span>
               </h3>
               <p className="text-xs sm:text-sm text-slate-300">
-                No clean shave baseline is needed! Craft your mustache with wigs, paper, cotton, cardboard, drawings, or surprise items — the more creative, the better!
+                {isLocked
+                  ? 'Movember 2026 has ended and Creative Mustache winners are locked in!'
+                  : 'No clean shave baseline is needed! Craft your mustache with wigs, paper, cotton, cardboard, drawings, or surprise items — the more creative, the better!'}
               </p>
             </div>
           </div>
-          <Button variant="primary" size="md" icon={FaCamera} onClick={onGoToBooth}>
-            Enter Creative Stache
-          </Button>
+          {!isLocked && (
+            <Button variant="primary" size="md" icon={FaCamera} onClick={onGoToBooth}>
+              Enter Creative Stache
+            </Button>
+          )}
         </div>
       )}
 
@@ -642,18 +684,26 @@ export default function UserDashboard({ onGoToBooth, onGoToLeaderboard, onGoToQu
             </span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400">
-            Submit as many entries as you like. Only your highest-scoring submission is featured on the live leaderboard!
+            {isLocked
+              ? 'Movember 2026 submissions are closed. Your highest-scoring entry represents your final rank on the leaderboard.'
+              : 'Submit as many entries as you like. Only your highest-scoring submission is featured on the live leaderboard!'}
           </p>
         </div>
 
         <div className="action-bar-buttons flex items-center gap-2.5 shrink-0 flex-wrap">
-          <Button 
-            variant="primary"
-            icon={FaCamera}
-            onClick={onGoToBooth}
-          >
-            {isCreative ? 'New Creative Stache Attempt' : 'New Mustache Attempt'}
-          </Button>
+          {!isLocked ? (
+            <Button 
+              variant="primary"
+              icon={FaCamera}
+              onClick={onGoToBooth}
+            >
+              {isCreative ? 'New Creative Stache Attempt' : 'New Mustache Attempt'}
+            </Button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-400/40 text-xs font-bold">
+              <FaLock className="text-[11px]" /> Entries Closed
+            </span>
+          )}
 
           <Button 
             variant="ghost"
@@ -684,20 +734,33 @@ export default function UserDashboard({ onGoToBooth, onGoToLeaderboard, onGoToQu
             {isCreative ? <HiSparkles className="empty-icon" /> : <GiMustache className="empty-icon" />}
           </div>
           <div className="space-y-2">
-            <h3 className="text-xl font-bold text-white">No Submissions Yet</h3>
+            <h3 className="text-xl font-bold text-white">No Submissions Recorded</h3>
             <p className="text-sm text-slate-400 leading-relaxed">
-              You haven't submitted a photo yet! Enter the booth now to see your AI score.
+              {isLocked
+                ? 'Movember 2026 has ended and new leaderboard entries are closed. Check out the official final winners!'
+                : "You haven't submitted a photo yet! Enter the booth now to see your AI score."}
             </p>
           </div>
-          <Button 
-            variant="primary" 
-            size="lg" 
-            icon={FaCamera} 
-            onClick={onGoToBooth}
-            className="shadow-xl shadow-cyan-500/25"
-          >
-            Enter the Booth
-          </Button>
+          {!isLocked ? (
+            <Button 
+              variant="primary" 
+              size="lg" 
+              icon={FaCamera} 
+              onClick={onGoToBooth}
+              className="shadow-xl shadow-cyan-500/25"
+            >
+              Enter the Booth
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              size="lg"
+              icon={FaTrophy}
+              onClick={() => onGoToLeaderboard ? onGoToLeaderboard(isCreative ? 'creative' : 'mustache') : navigate('/leaderboard')}
+            >
+              View Final Leaderboards
+            </Button>
+          )}
         </div>
       ) : (
         <div className="vault-entries-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

@@ -112,6 +112,14 @@ public class TestGeminiJudgeService : DvtMustacheJudge.Api.Services.IGeminiJudge
 public class TestWebApplicationFactory : WebApplicationFactory<Program>
 {
     private readonly string _dbName = "TestMustacheDb_" + Guid.NewGuid();
+    private readonly bool? _submissionsLockedOverride;
+
+    public TestWebApplicationFactory() : this(false) { }
+
+    internal TestWebApplicationFactory(bool? submissionsLockedOverride)
+    {
+        _submissionsLockedOverride = submissionsLockedOverride;
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -119,6 +127,11 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
         {
             var currentConfig = configBuilder.Build();
             var overrides = new Dictionary<string, string?>();
+
+            if (_submissionsLockedOverride.HasValue)
+            {
+                overrides["Competition:SubmissionsLocked"] = _submissionsLockedOverride.Value ? "true" : "false";
+            }
 
             if (string.IsNullOrWhiteSpace(currentConfig["Admin:Password"]))
             {
@@ -207,6 +220,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
     }
 }
 
+[Collection("LeaderboardApi")]
 public class EndpointIntegrationTests : IClassFixture<TestWebApplicationFactory>
 {
     private readonly TestWebApplicationFactory _factory;
@@ -904,6 +918,59 @@ public class EndpointIntegrationTests : IClassFixture<TestWebApplicationFactory>
         Assert.Equal(3, callCount);
         Assert.Equal(88, verdict.OverallScore);
         Assert.Equal("The Resilient Magnum", verdict.MustacheTitle);
+    }
+
+    [Fact]
+    public async Task SubmissionsLocked_ByDefault_BlocksNewJudgeAndCleanShaveEntriesWithForbidden()
+    {
+        // Instantiate factory without overriding Competition:SubmissionsLocked to verify default locked state
+        using var lockedFactory = new TestWebApplicationFactory(submissionsLockedOverride: null);
+        using var lockedClient = lockedFactory.CreateClient();
+
+        // 1. Leaderboard exposes submissionsLocked = true
+        MustacheController.InvalidateLeaderboardCache();
+        var lbResponse = await lockedClient.GetAsync("/api/mustache/leaderboard?division=mustache");
+        Assert.Equal(HttpStatusCode.OK, lbResponse.StatusCode);
+        using var lbDoc = JsonDocument.Parse(await lbResponse.Content.ReadAsStringAsync());
+        Assert.True(lbDoc.RootElement.GetProperty("submissionsLocked").GetBoolean());
+        int initialCount = lbDoc.RootElement.GetProperty("totalEntries").GetInt32();
+
+        // 2. Health endpoint exposes submissionsLocked = true
+        var healthResponse = await lockedClient.GetAsync("/api/mustache/health");
+        Assert.Equal(HttpStatusCode.OK, healthResponse.StatusCode);
+        using var healthDoc = JsonDocument.Parse(await healthResponse.Content.ReadAsStringAsync());
+        Assert.True(healthDoc.RootElement.GetProperty("submissionsLocked").GetBoolean());
+
+        // 3. POST /api/mustache/judge is rejected with 403 Forbidden
+        using var judgeFormData = new MultipartFormDataContent();
+        judgeFormData.Add(new StringContent("Late Contestant"), "Name");
+        var dummyImageBytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00 };
+        var imageContent = new ByteArrayContent(dummyImageBytes);
+        imageContent.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        judgeFormData.Add(imageContent, "Image", "late_stache.jpg");
+
+        var judgeResponse = await lockedClient.PostAsync("/api/mustache/judge", judgeFormData);
+        Assert.Equal(HttpStatusCode.Forbidden, judgeResponse.StatusCode);
+        var judgeBody = await judgeResponse.Content.ReadAsStringAsync();
+        Assert.Contains("locked in", judgeBody, StringComparison.OrdinalIgnoreCase);
+
+        // 4. POST /api/mustache/clean-shave is rejected with 403 Forbidden
+        using var csFormData = new MultipartFormDataContent();
+        var csImageContent = new ByteArrayContent(dummyImageBytes);
+        csImageContent.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        csFormData.Add(csImageContent, "image", "late_baseline.jpg");
+
+        var csResponse = await lockedClient.PostAsync("/api/mustache/clean-shave", csFormData);
+        Assert.Equal(HttpStatusCode.Forbidden, csResponse.StatusCode);
+        var csBody = await csResponse.Content.ReadAsStringAsync();
+        Assert.Contains("locked in", csBody, StringComparison.OrdinalIgnoreCase);
+
+        // 5. Verify leaderboard count did not change
+        MustacheController.InvalidateLeaderboardCache();
+        var lbAfterResponse = await lockedClient.GetAsync("/api/mustache/leaderboard?division=mustache");
+        using var lbAfterDoc = JsonDocument.Parse(await lbAfterResponse.Content.ReadAsStringAsync());
+        Assert.Equal(initialCount, lbAfterDoc.RootElement.GetProperty("totalEntries").GetInt32());
+        MustacheController.InvalidateLeaderboardCache();
     }
 
     private sealed class Transient503HttpMessageHandler : HttpMessageHandler

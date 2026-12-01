@@ -7,7 +7,7 @@ import { apiUrl } from '../utils/api';
 import { useIsMobile } from '../utils/useIsMobile';
 import { useAuth } from '../context/AuthContext';
 
-export default function KioskMode({ onExit }) {
+export default function KioskMode({ onExit, submissionsLocked = true }) {
   const isMobile = useIsMobile();
   const { logoSrc } = useAuth();
   const [entries, setEntries] = useState([]);
@@ -153,7 +153,9 @@ export default function KioskMode({ onExit }) {
             <span className="kiosk-brand-dvt">DVT</span>
             <span className="kiosk-brand-title"> MOVEMBER MUSTACHE JUDGE</span>
           </div>
-          <span className="kiosk-live-tag">LIVE OFFICE TV MODE</span>
+          <span className="kiosk-live-tag">
+            {submissionsLocked ? 'FINAL WINNERS SHOWCASE' : 'LIVE OFFICE TV MODE'}
+          </span>
         </div>
 
         <div className="kiosk-controls">
@@ -364,15 +366,17 @@ export default function KioskMode({ onExit }) {
         <div className="kiosk-qr-sidebar">
           <div className="qr-card">
             <h3 className="qr-title">
-              <FaMobileScreenButton className="qr-title-icon" /> SCAN TO BE JUDGED
+              <FaMobileScreenButton className="qr-title-icon" /> {submissionsLocked ? 'FINAL STANDINGS' : 'SCAN TO BE JUDGED'}
             </h3>
             <p className="qr-desc">
-              Open your phone camera to snap your mustache and get roasted by AI!
+              {submissionsLocked
+                ? 'Movember 2026 has ended & winners are locked in! Scan to view the official final leaderboards.'
+                : 'Open your phone camera to snap your mustache and get roasted by AI!'}
             </p>
 
             <div className="qr-image-wrapper">
               {qrCodeDataUrl ? (
-                <img src={qrCodeDataUrl} alt="Scan QR Code to Enter" className="qr-image" />
+                <img src={qrCodeDataUrl} alt={submissionsLocked ? 'Scan QR Code for Final Standings' : 'Scan QR Code to Enter'} className="qr-image" />
               ) : (
                 <div className="skeleton-shimmer kiosk-qr-skeleton" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <span className="spinner spinner-lg"></span>
@@ -381,18 +385,37 @@ export default function KioskMode({ onExit }) {
             </div>
 
             <div className="qr-instructions">
-              <div className="step-item">
-                <span className="step-num">1</span>
-                <span>Scan code on phone</span>
-              </div>
-              <div className="step-item">
-                <span className="step-num">2</span>
-                <span>Snap photo in optical HUD</span>
-              </div>
-              <div className="step-item">
-                <span className="step-num">3</span>
-                <span>Appear live on office TV!</span>
-              </div>
+              {submissionsLocked ? (
+                <>
+                  <div className="step-item">
+                    <span className="step-num">1</span>
+                    <span>Scan code on phone</span>
+                  </div>
+                  <div className="step-item">
+                    <span className="step-num">2</span>
+                    <span>Browse final winners</span>
+                  </div>
+                  <div className="step-item">
+                    <span className="step-num">3</span>
+                    <span>Celebrate Movember 2026!</span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="step-item">
+                    <span className="step-num">1</span>
+                    <span>Scan code on phone</span>
+                  </div>
+                  <div className="step-item">
+                    <span className="step-num">2</span>
+                    <span>Snap photo in optical HUD</span>
+                  </div>
+                  <div className="step-item">
+                    <span className="step-num">3</span>
+                    <span>Appear live on office TV!</span>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="kiosk-live-ticker">
